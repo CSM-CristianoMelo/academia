@@ -234,13 +234,17 @@ function novoPlano(){
   S.plano=p.id; render(); setTimeout(()=>{ const i=$("planoNome"); if(i) i.focus(); },50);
 }
 function renderEditor(v,p){
-  const upd = patch => put("planos",Object.assign({},p,patch));
+  // sempre parte da versão mais recente (a tela pode não ter sido redesenhada enquanto se digita)
+  const atual = () => get("planos",p.id)||p;
+  const upd = patch => put("planos",Object.assign({},atual(),patch));
   const nome=h("input",{class:"inp",id:"planoNome",value:p.nome||"",placeholder:"Nome do plano (ex.: Treino A)",autocomplete:"off"});
-  nome.addEventListener("change",()=>upd({nome:nome.value.trim()}));
+  let nomeT=null; const salvaNome=()=>{ clearTimeout(nomeT); if(nome.value.trim()!==(atual().nome||"")) upd({nome:nome.value.trim()}); };
+  nome.addEventListener("input",()=>{ clearTimeout(nomeT); nomeT=setTimeout(salvaNome,400); });
+  nome.addEventListener("change",salvaNome); nome.addEventListener("blur",salvaNome);
   nome.addEventListener("keydown",e=>{ if(e.key==="Enter") nome.blur(); });
   const dias=h("div",{class:"daypick"}, DIAS.map((d,i)=>h("button",{type:"button","aria-pressed":String((p.dias||[]).includes(i)),"aria-label":DIAS_NOME[i],onclick:()=>{
-    const s=new Set(p.dias||[]); s.has(i)?s.delete(i):s.add(i); upd({dias:[...s].sort()}); }},d)));
-  v.append(h("button",{class:"btn sm",type:"button",onclick:()=>{ if(!p.nome && !itensDo(p.id).length) put("planos",Object.assign({},p,{excluido:true})); S.plano=null; render(); }},"‹ Planos"));
+    salvaNome(); const s=new Set(atual().dias||[]); s.has(i)?s.delete(i):s.add(i); upd({dias:[...s].sort()}); }},d)));
+  v.append(h("button",{class:"btn sm",type:"button",onclick:()=>{ salvaNome(); const cur=atual(); if(!cur.nome && !itensDo(p.id).length) put("planos",Object.assign({},cur,{excluido:true})); S.plano=null; render(); }},"‹ Planos"));
   v.append(h("div",{class:"card stack",style:"margin-top:10px"},
     h("div",{class:"field"},h("label",{for:"planoNome"},"Nome"),nome),
     h("div",{},h("span",{class:"lbl"},"Dias da semana"),dias),
@@ -260,9 +264,9 @@ function renderEditor(v,p){
   });
   v.append(h("div",{class:"actions",style:"margin-top:6px"}, h("button",{class:"btn wide",type:"button",onclick:()=>pickerSheet(p)},"+ Adicionar exercício")));
   v.append(h("div",{class:"actions",style:"margin-top:18px"},
-    h("button",{class:"btn primary wide",type:"button",disabled:!its.length,onclick:()=>iniciarTreino(p)},"Iniciar este treino")));
+    h("button",{class:"btn primary wide",type:"button",disabled:!its.length,onclick:()=>iniciarTreino(atual())},"Iniciar este treino")));
   v.append(h("div",{class:"actions",style:"margin-top:8px"},
-    h("button",{class:"btn sm",type:"button",onclick:()=>copiarSheet(p)},"Copiar para…"),
+    h("button",{class:"btn sm",type:"button",onclick:()=>copiarSheet(atual())},"Copiar para…"),
     armedBtn("Excluir plano","Toque de novo para excluir","danger sm",()=>{ upd({excluido:true}); its.forEach(it=>put("plano_itens",Object.assign({},it,{excluido:true}))); S.plano=null; render(); toast("Plano excluído"); })));
 }
 function mover(pid,i,d){
