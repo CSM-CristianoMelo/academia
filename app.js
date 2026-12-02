@@ -569,18 +569,23 @@ function renderAjustes(){
     notif?h("p",{class:"hint",style:"margin:0"},notif):null,
     h("p",{class:"hint",style:"margin:0"},"Durante o treino a tela fica ligada. Se o celular bloquear, o aviso chega como notificação (quando permitido).")));
   // Conta e família
+  v.append(familiaCard());
   v.append(contaCard());
   v.append(h("div",{class:"card"}, h("span",{class:"lbl"},"Instalar no celular"),
     h("p",{class:"hint",style:"margin:0"},"iPhone: no Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”. Android: no Chrome, menu ⋮ → “Instalar app”. Depois da primeira abertura com internet, o app funciona sem conexão e envia tudo quando a internet voltar.")));
 }
-function contaCard(){
-  const c=h("div",{class:"card stack"}, h("span",{class:"lbl",style:"margin:0"},"Conta"));
-  c.append(h("p",{class:"hint",style:"margin:0"}, !HAS_SYNC ? "Sincronização não configurada: os dados ficam só neste aparelho." : S.session ? "Conectado como "+(S.session.user.email||"")+"." : "Não conectado."));
+function familiaCard(){
+  const c=h("div",{class:"card stack"}, h("span",{class:"lbl",style:"margin:0"},"Família: quem pode entrar no app"));
+  if(!HAS_SYNC || !S.session){ c.append(h("p",{class:"hint",style:"margin:0"},"Entre na sua conta para convidar outras pessoas.")); return c; }
+  const eu=(S.session.user.email||"").toLowerCase();
+  if(!Array.isArray(S.familia) || !S.familia.some(f=>f.email===eu)){
+    c.append(h("p",{class:"hint",style:"margin:0"},"O e-mail "+eu+" ainda não está liberado. Quem administra o app precisa adicioná-lo aqui."));
+    return c;
+  }
   const fam=S.familia;
   if(HAS_SYNC && S.session && Array.isArray(fam)){
     const eu=(S.session.user.email||"").toLowerCase(); const souAdmin=fam.some(f=>f.email===eu && f.admin);
-    c.append(h("span",{class:"lbl",style:"margin:6px 0 0"},"E-mails com acesso (família)"));
-    c.append(h("div",{class:"chips"}, fam.map(f=>{
+        c.append(h("div",{class:"chips"}, fam.map(f=>{
       const chip=h("span",{class:"chip",style:"cursor:default"}, f.email+(f.admin?" (admin)":"")+(f.email===eu?" · você":""));
       if(souAdmin && f.email!==eu){ let armed=false; chip.append(" ", h("button",{type:"button",style:"border:0;background:none;color:var(--muted);font-size:16px","aria-label":"Remover "+f.email,onclick:async()=>{
         if(!armed){ armed=true; toast("Toque no × de novo para remover "+f.email); setTimeout(()=>armed=false,3500); return; }
@@ -594,9 +599,14 @@ function contaCard(){
           S.familia=fam.concat({email:v,admin:false}).sort((a,b)=>a.email.localeCompare(b.email)); store.set("familia",S.familia); toast("Adicionado. A pessoa abre o app e toca em “Primeiro acesso”."); render(); }
         catch(e){ toast(e && e.code==="http" ? "Não foi possível adicionar ("+e.status+")" : "Sem internet. Tente de novo."); } };
       inp.addEventListener("keydown",e=>{ if(e.key==="Enter") add(); });
-      c.append(h("div",{class:"row"}, inp, h("button",{class:"btn sm",type:"button",onclick:add},"Adicionar")));
+      c.append(h("div",{class:"row"}, inp, h("button",{class:"btn sm",type:"button",onclick:add},"Adicionar")), h("p",{class:"hint",style:"margin:0"},"Depois de adicionar, a pessoa abre o app, toca em “Primeiro acesso” e cria a própria senha com esse e-mail. ",h("a",{href:"https://supabase.com/dashboard/project/"+((API.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)||[])[1]||"")+"/auth/users",target:"_blank",rel:"noopener"},"Abrir usuários no Supabase")," (para trocar senha ou apagar uma conta)."));
     }
   }
+  return c;
+}
+function contaCard(){
+  const c=h("div",{class:"card stack"}, h("span",{class:"lbl",style:"margin:0"},"Conta"));
+  c.append(h("p",{class:"hint",style:"margin:0"}, !HAS_SYNC ? "Sincronização não configurada: os dados ficam só neste aparelho." : S.session ? "Conectado como "+(S.session.user.email||"")+"." : "Não conectado."));
   if(HAS_SYNC && S.session) c.append(h("div",{class:"actions"}, armedBtn("Sair desta conta", S.dirty.size ? "Há "+S.dirty.size+" alterações não enviadas. Sair?" : "Confirmar saída","danger sm",()=>{
     for(const t of TABLES) store.del("db:"+t); ["dirty","lastPull","familia","rest"].forEach(store.del);
     store.del("session"); location.reload(); })));
@@ -635,7 +645,7 @@ async function sync(){
       const rf=await api("/rest/v1/familia?select=email,admin&order=email");
       S.familia=await rf.json(); store.set("familia",S.familia);
       const eu=(S.session.user.email||"").toLowerCase();
-      if(!S.familia.some(f=>f.email===eu)){ S.online=true; showBanner("Seu e-mail ("+eu+") ainda não foi liberado. Peça para quem administra o app adicionar você em Ajustes → Conta."); return; }
+      if(!S.familia.some(f=>f.email===eu)){ S.online=true; showBanner("Você entrou como "+eu+", mas esse e-mail ainda não está liberado na família do app. Peça para quem administra adicionar esse e-mail em Ajustes → Família."); return; }
     }catch(e){ throw e; }
     // 1) envia o que mudou neste aparelho (na ordem das tabelas, por causa das ligações entre elas)
     for(const t of TABLES){
