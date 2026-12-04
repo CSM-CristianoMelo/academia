@@ -1,10 +1,10 @@
 // Guarda o app no aparelho para abrir sem internet.
 // Ao publicar uma versão nova, aumente o número abaixo.
-const VERSAO = "academia-v3";
+const VERSAO = "academia-v4";
 const ARQUIVOS = [
   "./", "./index.html", "./app.js", "./config.js", "./catalogo.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png",
-  "./img/ex/abdominal.svg", "./img/ex/afundo-halter.svg", "./img/ex/afundo.svg", "./img/ex/agachamento-halter.svg", "./img/ex/agachamento.svg", "./img/ex/cadeira-extensora.svg", "./img/ex/cadeira-flexora.svg", "./img/ex/desenvolvimento.svg", "./img/ex/elevacao-frontal.svg", "./img/ex/elevacao-lateral.svg", "./img/ex/elevacao-pernas.svg", "./img/ex/escalador.svg", "./img/ex/flexao.svg", "./img/ex/leg-press.svg", "./img/ex/mergulho-banco.svg", "./img/ex/panturrilha.svg", "./img/ex/polichinelo.svg", "./img/ex/ponte.svg", "./img/ex/prancha.svg", "./img/ex/puxada-alta.svg", "./img/ex/remada-baixa.svg", "./img/ex/remada-halter.svg", "./img/ex/rosca-direta.svg", "./img/ex/rosca-martelo.svg", "./img/ex/rosca-polia.svg", "./img/ex/stiff.svg", "./img/ex/superman.svg", "./img/ex/supino-halter.svg", "./img/ex/supino-maquina.svg", "./img/ex/triceps-coice.svg", "./img/ex/triceps-frances.svg", "./img/ex/triceps-polia.svg", "./img/ex/voador.svg"
+  "./img/ex/abdominal.svg", "./img/ex/abdominal-bicicleta.svg", "./img/ex/abdominal-obliquo.svg", "./img/ex/afundo-halter.svg", "./img/ex/afundo.svg", "./img/ex/agachamento-halter.svg", "./img/ex/agachamento.svg", "./img/ex/cadeira-extensora.svg", "./img/ex/cadeira-flexora.svg", "./img/ex/desenvolvimento.svg", "./img/ex/elevacao-frontal.svg", "./img/ex/elevacao-lateral.svg", "./img/ex/elevacao-pernas.svg", "./img/ex/escalador.svg", "./img/ex/flexao.svg", "./img/ex/leg-press.svg", "./img/ex/mergulho-banco.svg", "./img/ex/panturrilha.svg", "./img/ex/polichinelo.svg", "./img/ex/ponte.svg", "./img/ex/prancha.svg", "./img/ex/puxada-alta.svg", "./img/ex/remada-baixa.svg", "./img/ex/remada-halter.svg", "./img/ex/rosca-direta.svg", "./img/ex/rosca-martelo.svg", "./img/ex/rosca-polia.svg", "./img/ex/stiff.svg", "./img/ex/superman.svg", "./img/ex/supino-halter.svg", "./img/ex/supino-maquina.svg", "./img/ex/triceps-coice.svg", "./img/ex/triceps-frances.svg", "./img/ex/triceps-polia.svg", "./img/ex/voador.svg"
 ];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
