@@ -377,7 +377,7 @@ function exEditSheet(e){
   const body=h("div",{class:"stack"});
   const nome=h("input",{class:"inp",value:d.nome,placeholder:"Nome do exercício",autocomplete:"off"});
   const chipSel=(list,key)=>{ const box=h("div",{class:"chips"}); const draw=()=>{ box.replaceChildren(...list.map(x=>h("button",{type:"button",class:"chip","aria-pressed":String(d[key]===x),onclick:()=>{ d[key]=x; draw(); }},x))); }; draw(); return box; };
-  const prev=figImg(d);
+  const prev=figImg(d); prev.style.maxWidth="260px"; prev.style.justifySelf="center";
   const figs=[...new Set(CATALOGO.map(c=>c.figura))];
   const figBox=h("div",{class:"chips scroll"});
   const drawFigs=()=>{ figBox.replaceChildren(h("button",{type:"button",class:"chip","aria-pressed":String(!d.figura),onclick:()=>{ d.figura=null; prev.src=imgSrc(d); drawFigs(); }},"Nenhuma"),
