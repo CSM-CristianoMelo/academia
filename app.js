@@ -5,6 +5,7 @@ const CFG = window.ACADEMIA_CONFIG || {};
 const API = (CFG.supabaseUrl || "").replace(/\/+$/, "");
 const KEY = CFG.supabaseKey || "";
 const HAS_SYNC = !!(API && KEY);
+const APP_VERSION = 6; // ao publicar: aumente aqui, em version.json e VERSAO no sw.js
 const CATALOGO = window.CATALOGO || [];
 const DIAS = ["D","S","T","Q","Q","S","S"];
 const DIAS_NOME = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
@@ -575,6 +576,10 @@ function renderAjustes(){
   // Conta e família
   v.append(familiaCard());
   v.append(contaCard());
+  v.append(h("div",{class:"card stack"}, h("span",{class:"lbl",style:"margin:0"},"Atualização"),
+    h("p",{class:"hint",style:"margin:0"},"Versão do app: ",h("b",{},String(APP_VERSION)),". O app se atualiza sozinho ao abrir e ao sincronizar com internet."),
+    h("div",{class:"actions"},h("button",{class:"btn sm",type:"button",onclick:()=>verificarAtualizacao(true)},"Verificar atualização")),
+    h("p",{class:"hint",id:"updInfo",style:"margin:0","aria-live":"polite"},S.updInfo||"")));
   v.append(h("div",{class:"card"}, h("span",{class:"lbl"},"Instalar no celular"),
     h("p",{class:"hint",style:"margin:0"},"iPhone: no Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”. Android: no Chrome, menu ⋮ → “Instalar app”. Depois da primeira abertura com internet, o app funciona sem conexão e envia tudo quando a internet voltar.")));
 }
@@ -675,7 +680,7 @@ async function sync(){
       }
     }
     saveNow();
-    S.online=true; showBanner("");
+    S.online=true; showBanner(""); verificarAtualizacao(false);
     if(mudou) render();
   }catch(e){
     S.online=false;
@@ -763,8 +768,55 @@ function render(){
   });
 }
 
+/* ============ Atualização do app ============ */
+let swReg=null, recarregando=false, checando=null, ultimaChecagem=0;
+async function versaoPublicada(){
+  try{ const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return null; const j=await r.json(); return Number(j.v)||null; }catch(e){ return null; }
+}
+function setUpdInfo(t){ S.updInfo=t; const el=$("updInfo"); if(el) el.textContent=t; }
+// Só recarrega sozinho quando ninguém está no meio de algo (treino aberto, painel aberto, digitando).
+function podeRecarregarSozinho(){
+  const ae=document.activeElement;
+  return !S.runOpen && $("sheet").hidden && $("login").hidden && !(ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName));
+}
+function aplicarAtualizacao(){
+  if(recarregando) return; recarregando=true;
+  saveNow(); store.set("runOpen",S.runOpen);
+  if(swReg && swReg.waiting) swReg.waiting.postMessage("pular-espera");
+  location.reload();
+}
+function avisarAtualizacao(v){
+  // evita recarregar em looping se o servidor ainda entregar o app antigo (cache de alguns minutos do GitHub Pages)
+  const ult=store.get("autoReload",null); const repetido = ult && ult.v===v && Date.now()-ult.t<15*60*1000;
+  if(!repetido && podeRecarregarSozinho()){ store.set("autoReload",{v,t:Date.now()}); aplicarAtualizacao(); return; }
+  if(repetido) return;
+  const b=$("updBanner"); b.replaceChildren("Há uma versão nova do app. ", h("button",{type:"button",class:"btn sm",style:"margin-left:6px",onclick:aplicarAtualizacao},"Atualizar agora")); b.hidden=false;
+}
+async function limparCopias(){ try{ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }catch(e){} }
+function verificarAtualizacao(manual){
+  // checagens automáticas no máximo a cada 60 s (a sincronização roda a cada 30 s)
+  if(!manual && (checando || Date.now()-ultimaChecagem<60000)) return checando;
+  ultimaChecagem=Date.now();
+  checando=(async()=>{
+    if(manual) setUpdInfo("Verificando…");
+    try{ if(swReg) await swReg.update(); }catch(e){}
+    const v=await versaoPublicada();
+    if(v==null){ if(manual) setUpdInfo("Sem internet. Tente de novo com conexão."); return; }
+    if(v>APP_VERSION){
+      if(manual){ setUpdInfo("Atualizando para a versão "+v+"…"); await limparCopias(); aplicarAtualizacao(); }
+      else avisarAtualizacao(v);
+    } else if(manual) setUpdInfo("Você já está na versão mais nova ("+APP_VERSION+").");
+  })().finally(()=>{ checando=null; });
+  return checando;
+}
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{ swReg=r; verificarAtualizacao(false); }).catch(()=>{});
+  let tinhaControle=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{ if(tinhaControle) avisarAtualizacao(); tinhaControle=true; });
+}else{ verificarAtualizacao(false); }
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) verificarAtualizacao(false); });
+
 /* ============ Início ============ */
-if("serviceWorker" in navigator){ window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{})); }
 render();
 if(HAS_SYNC){ if(S.session) sync(); else showLogin(""); }
 else showBanner("Sincronização não configurada: por enquanto os dados ficam só neste aparelho.");
