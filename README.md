@@ -12,7 +12,8 @@ O que faz:
 Arquivos:
 - `index.html`, `app.js`: o app
 - `catalogo.js`, `img/ex/*.svg`: exercícios padrão e animações (gerados por `node tools/figuras.mjs`)
-- `sw.js`: guarda o app no aparelho para abrir offline (aumente `VERSAO` a cada publicação)
+- `sw.js`: guarda o app no aparelho para abrir offline
+- Versão: a cada publicação aumente o número em `version.json`, `APP_VERSION` em `app.js` e `VERSAO` em `sw.js`. O app compara com `version.json` ao abrir e a cada sincronização, e se atualiza sozinho.
 - `config.js`: endereço e chave pública do Supabase
 - `supabase/schema.sql`: tabelas e regras do banco; `supabase/exercicios.sql`: exercícios padrão
 
