@@ -1,5 +1,5 @@
 -- Exercícios padrão (gerado por tools/figuras.mjs). Pode rodar mais de uma vez.
-insert into public.exercicios (id, nome, alvo, equipamento, figura, dicas, unidade, padrao) values
+insert into public.acad_exercicios (id, nome, alvo, equipamento, figura, dicas, unidade, padrao) values
   ('ex-agachamento', 'Agachamento livre', 'Quadríceps', 'Nenhum', 'agachamento', 'Pés na largura dos ombros. Desça como se fosse sentar numa cadeira, joelhos alinhados com a ponta dos pés e costas retas.', 'reps', true),
   ('ex-afundo', 'Afundo (passada)', 'Glúteos', 'Nenhum', 'afundo', 'Um pé à frente e outro atrás. Desça até o joelho de trás quase encostar no chão, mantendo o tronco reto.', 'reps', true),
   ('ex-flexao', 'Flexão de braço', 'Peito', 'Nenhum', 'flexao', 'Mãos um pouco mais abertas que os ombros, corpo reto da cabeça aos pés. Desça o peito até perto do chão e suba.', 'reps', true),
