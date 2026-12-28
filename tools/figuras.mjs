@@ -332,7 +332,7 @@ const q = s => "'" + String(s).replace(/'/g, "''") + "'";
 fs.mkdirSync(path.join(ROOT, "supabase"), { recursive: true });
 fs.writeFileSync(path.join(ROOT, "supabase", "exercicios.sql"),
   "-- Exercícios padrão (gerado por tools/figuras.mjs). Pode rodar mais de uma vez.\n" +
-  "insert into public.exercicios (id, nome, alvo, equipamento, figura, dicas, unidade, padrao) values\n" +
+  "insert into public.acad_exercicios (id, nome, alvo, equipamento, figura, dicas, unidade, padrao) values\n" +
   cat.map(c => `  (${q(c.id)}, ${q(c.nome)}, ${q(c.alvo)}, ${q(c.equipamento)}, ${q(c.figura)}, ${q(c.dicas)}, ${q(c.unidade)}, true)`).join(",\n") +
   "\non conflict (id) do update set nome = excluded.nome, alvo = excluded.alvo, equipamento = excluded.equipamento,\n  figura = excluded.figura, dicas = excluded.dicas, unidade = excluded.unidade, padrao = true;\n");
 if (process.argv.includes("--debug")) {

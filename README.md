@@ -14,7 +14,7 @@ Arquivos:
 - `catalogo.js`, `img/ex/*.svg`: exercícios padrão e animações (gerados por `node tools/figuras.mjs`)
 - `sw.js`: guarda o app no aparelho para abrir offline
 - Versão: a cada publicação aumente o número em `version.json`, `APP_VERSION` em `app.js` e `VERSAO` em `sw.js`. O app compara com `version.json` ao abrir e a cada sincronização, e se atualiza sozinho.
-- `config.js`: endereço e chave pública do Supabase
+- `config.js`: endereço e chave pública do Supabase (projeto compartilhado com os outros apps; as tabelas deste começam com `acad_`)
 - `supabase/schema.sql`: tabelas e regras do banco; `supabase/exercicios.sql`: exercícios padrão
 
 Para mudar ou criar animações, edite as poses em `tools/figuras.mjs` e rode `node tools/figuras.mjs` (com `--debug` gera `tools/debug.html` com os quadros-chave).

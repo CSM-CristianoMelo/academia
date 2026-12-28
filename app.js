@@ -5,7 +5,7 @@ const CFG = window.ACADEMIA_CONFIG || {};
 const API = (CFG.supabaseUrl || "").replace(/\/+$/, "");
 const KEY = CFG.supabaseKey || "";
 const HAS_SYNC = !!(API && KEY);
-const APP_VERSION = 6; // ao publicar: aumente aqui, em version.json e VERSAO no sw.js
+const APP_VERSION = 7; // ao publicar: aumente aqui, em version.json e VERSAO no sw.js
 const CATALOGO = window.CATALOGO || [];
 const DIAS = ["D","S","T","Q","Q","S","S"];
 const DIAS_NOME = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
@@ -22,6 +22,8 @@ const COLS = {
   config:["id","valor"]
 };
 const TABLES = Object.keys(COLS);
+// O banco é compartilhado com os outros apps da família: lá, as tabelas deste app começam com "acad_".
+const rota = t => "/rest/v1/acad_"+t;
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -58,6 +60,15 @@ function armedBtn(label, armedLabel, cls, onConfirm){
     clearTimeout(t); armed=false; b.classList.remove("armed"); b.textContent=label; onConfirm();
   };
   return b;
+}
+
+/* ============ Troca de banco ============ */
+// Quando o endereço do banco muda, o login antigo não vale mais e tudo precisa ser recebido de novo.
+// Os dados do aparelho ficam; na primeira sincronização, conferirBanco() manda o que o banco novo não tiver.
+if(HAS_SYNC && store.get("base",null)!==API){
+  if(store.get("session",null) || store.get("lastPull",null) || store.get("dirty",[]).length) store.set("trocaBanco",true);
+  ["session","familia","lastPull"].forEach(store.del);
+  store.set("base",API);
 }
 
 /* ============ Estado ============ */
@@ -598,17 +609,17 @@ function familiaCard(){
       const chip=h("span",{class:"chip",style:"cursor:default"}, f.email+(f.admin?" (admin)":"")+(f.email===eu?" · você":""));
       if(souAdmin && f.email!==eu){ let armed=false; chip.append(" ", h("button",{type:"button",style:"border:0;background:none;color:var(--muted);font-size:16px","aria-label":"Remover "+f.email,onclick:async()=>{
         if(!armed){ armed=true; toast("Toque no × de novo para remover "+f.email); setTimeout(()=>armed=false,3500); return; }
-        try{ await api("/rest/v1/familia?email=eq."+encodeURIComponent(f.email),{method:"DELETE"}); S.familia=S.familia.filter(z=>z.email!==f.email); store.set("familia",S.familia); toast("Removido"); render(); }catch(e){ toast("Sem internet. Tente de novo."); } }},"×")); }
+        try{ await api(rota("equipe")+"?email=eq."+encodeURIComponent(f.email),{method:"DELETE"}); S.familia=S.familia.filter(z=>z.email!==f.email); store.set("familia",S.familia); toast("Removido"); render(); }catch(e){ toast("Sem internet. Tente de novo."); } }},"×")); }
       return chip; })));
     if(souAdmin){
       const inp=h("input",{class:"inp",type:"email",inputmode:"email",placeholder:"E-mail da pessoa"});
       const add=async()=>{ const v=inp.value.trim().toLowerCase(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){ toast("E-mail inválido"); return; }
         if(fam.some(f=>f.email===v)){ toast("Já tem acesso"); return; }
-        try{ await api("/rest/v1/familia",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify([{email:v,admin:false}])});
-          S.familia=fam.concat({email:v,admin:false}).sort((a,b)=>a.email.localeCompare(b.email)); store.set("familia",S.familia); toast("Adicionado. A pessoa abre o app e toca em “Primeiro acesso”."); render(); }
+        try{ await api(rota("equipe"),{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify([{email:v,admin:false}])});
+          S.familia=fam.concat({email:v,admin:false}).sort((a,b)=>a.email.localeCompare(b.email)); store.set("familia",S.familia); toast("Adicionado. A pessoa já pode entrar no app."); render(); }
         catch(e){ toast(e && e.code==="http" ? "Não foi possível adicionar ("+e.status+")" : "Sem internet. Tente de novo."); } };
       inp.addEventListener("keydown",e=>{ if(e.key==="Enter") add(); });
-      c.append(h("div",{class:"row"}, inp, h("button",{class:"btn sm",type:"button",onclick:add},"Adicionar")), h("p",{class:"hint",style:"margin:0"},"Depois de adicionar, a pessoa abre o app, toca em “Primeiro acesso” e cria a própria senha com esse e-mail. ",h("a",{href:"https://supabase.com/dashboard/project/"+((API.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)||[])[1]||"")+"/auth/users",target:"_blank",rel:"noopener"},"Abrir usuários no Supabase")," (para trocar senha ou apagar uma conta)."));
+      c.append(h("div",{class:"row"}, inp, h("button",{class:"btn sm",type:"button",onclick:add},"Adicionar")), h("p",{class:"hint",style:"margin:0"},"Depois de adicionar, a pessoa abre o app e entra com a senha que já usa nos outros apps da família. Se ainda não tem, toca em “Primeiro acesso” e cria uma. ",h("a",{href:"https://supabase.com/dashboard/project/"+((API.match(/^https:\/\/([a-z0-9]+)\.supabase\.co/)||[])[1]||"")+"/auth/users",target:"_blank",rel:"noopener"},"Abrir usuários no Supabase"),". A conta é a mesma dos outros apps da família: trocar a senha ou apagar a conta lá vale para todos."));
     }
   }
   return c;
@@ -646,22 +657,40 @@ async function api(path,opts,retry){
   return r;
 }
 const toRow = (t,r) => { const o={}; for(const c of COLS[t]) o[c] = r[c]===undefined ? null : r[c]; return o; };
+// Primeira sincronização depois da troca de banco: marca para envio o que só existe neste aparelho
+// ou está mais novo aqui do que na cópia levada para o banco novo.
+async function conferirBanco(){
+  for(const t of TABLES){
+    const noBanco=new Map();
+    for(let i=0;;i+=1000){
+      const rows=await (await api(rota(t)+"?select=id,atualizado_em&order=id&limit=1000&offset="+i)).json();
+      for(const r of rows) noBanco.set(r.id, Date.parse(r.atualizado_em));
+      if(rows.length<1000) break;
+    }
+    for(const r of S.db[t].values()){
+      if(!r.atualizado_em) continue; // nunca veio do banco: ou já está marcado para envio, ou é do catálogo
+      if(!noBanco.has(r.id) || Date.parse(r.atualizado_em)>noBanco.get(r.id)) S.dirty.add(t+"|"+r.id);
+    }
+  }
+  saveNow(); store.del("trocaBanco");
+}
 async function sync(){
   if(!HAS_SYNC || !S.session || S.syncing){ renderSync(); return; }
   S.syncing=true; renderSync();
   try{
     try{
-      const rf=await api("/rest/v1/familia?select=email,admin&order=email");
+      const rf=await api(rota("equipe")+"?select=email,admin&order=email");
       S.familia=await rf.json(); store.set("familia",S.familia);
       const eu=(S.session.user.email||"").toLowerCase();
       if(!S.familia.some(f=>f.email===eu)){ S.online=true; showBanner("Você entrou como "+eu+", mas esse e-mail ainda não está liberado na família do app. Peça para quem administra adicionar esse e-mail em Ajustes → Família."); return; }
     }catch(e){ throw e; }
+    if(store.get("trocaBanco",false)) await conferirBanco();
     // 1) envia o que mudou neste aparelho (na ordem das tabelas, por causa das ligações entre elas)
     for(const t of TABLES){
       const ids=[...S.dirty].filter(k=>k.startsWith(t+"|")).map(k=>k.slice(t.length+1));
       for(let i=0;i<ids.length;i+=200){
         const chunk=ids.slice(i,i+200).map(id=>S.db[t].get(id)).filter(Boolean); const marks=chunk.map(r=>r._t);
-        if(chunk.length) await api("/rest/v1/"+t+"?on_conflict=id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(chunk.map(r=>toRow(t,r)))});
+        if(chunk.length) await api(rota(t)+"?on_conflict=id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(chunk.map(r=>toRow(t,r)))});
         chunk.forEach((r,k)=>{ const cur=S.db[t].get(r.id); if(!cur || cur._t===marks[k]) S.dirty.delete(t+"|"+r.id); });
         saveNow();
       }
@@ -671,7 +700,7 @@ async function sync(){
     for(const t of TABLES){
       let desde=S.lastPull[t] ? new Date(Date.parse(S.lastPull[t])-5*60*1000).toISOString() : "1970-01-01T00:00:00Z";
       for(let guard=0;guard<50;guard++){
-        const r=await api("/rest/v1/"+t+"?select=*&atualizado_em=gt."+encodeURIComponent(desde)+"&order=atualizado_em.asc&limit=1000");
+        const r=await api(rota(t)+"?select=*&atualizado_em=gt."+encodeURIComponent(desde)+"&order=atualizado_em.asc&limit=1000");
         const rows=await r.json();
         for(const row of rows){ if(S.dirty.has(t+"|"+row.id)) continue; const old=S.db[t].get(row.id);
           if(!old || old.atualizado_em!==row.atualizado_em){ mudou=true; S.db[t].set(row.id,row); } }
@@ -731,7 +760,7 @@ $("loginForm").addEventListener("submit",async e=>{
       let j={}; try{ j=await rs.json(); }catch(x){}
       const m=String(j.msg||j.message||j.error_description||j.error_code||"").toLowerCase();
       if(!rs.ok){
-        err.textContent=m.includes("already")?"Esse e-mail já tem senha. Toque em “Já tenho senha. Entrar”."
+        err.textContent=m.includes("already")?"Esse e-mail já tem senha (a mesma dos outros apps da família). Toque em “Já tenho senha. Entrar”."
           : (m.includes("signup")&&m.includes("disabled"))||m.includes("not allowed")?"O cadastro está desligado no Supabase (Authentication → Sign In / Providers → “Allow new users to sign up”)."
           : m.includes("password")?"Senha fraca. Use pelo menos 6 caracteres." : "Não foi possível criar a senha ("+rs.status+").";
         err.hidden=false; return;
@@ -818,7 +847,7 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) verifica
 
 /* ============ Início ============ */
 render();
-if(HAS_SYNC){ if(S.session) sync(); else showLogin(""); }
+if(HAS_SYNC){ if(S.session) sync(); else showLogin(store.get("trocaBanco",false) ? "O app passou para o mesmo banco dos outros apps da família. Entre com o e-mail e a senha que você usa neles. Seus treinos continuam guardados." : ""); }
 else showBanner("Sincronização não configurada: por enquanto os dados ficam só neste aparelho.");
 // volta para o treino que estava aberto
 { const m=membroAtual(); if(m && treinoAtivo(m.id) && store.get("runOpen",false)) abrirTreino(); }
