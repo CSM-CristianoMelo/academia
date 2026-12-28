@@ -1,6 +1,6 @@
 // Guarda o app no aparelho para abrir sem internet.
 // Ao publicar uma versão nova: aumente VERSAO aqui, APP_VERSION em app.js e o número em version.json.
-const VERSAO = "academia-v7";
+const VERSAO = "academia-v8";
 const ARQUIVOS = [
   "./", "./index.html", "./app.js", "./config.js", "./catalogo.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png",
