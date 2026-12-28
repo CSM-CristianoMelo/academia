@@ -5,7 +5,7 @@ const CFG = window.ACADEMIA_CONFIG || {};
 const API = (CFG.supabaseUrl || "").replace(/\/+$/, "");
 const KEY = CFG.supabaseKey || "";
 const HAS_SYNC = !!(API && KEY);
-const APP_VERSION = 7; // ao publicar: aumente aqui, em version.json e VERSAO no sw.js
+const APP_VERSION = 8; // ao publicar: aumente aqui, em version.json e VERSAO no sw.js
 const CATALOGO = window.CATALOGO || [];
 const DIAS = ["D","S","T","Q","Q","S","S"];
 const DIAS_NOME = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
@@ -203,8 +203,8 @@ function renderHoje(){
 function planoCard(p, destaque, ativo){
   const its=itensDo(p.id);
   return h("div",{class:"card stack"},
-    h("div",{class:"row sb"}, h("div",{class:"grow"}, h("div",{class:destaque?"big":"",style:destaque?"":"font-weight:800"},p.nome||"Plano sem nome"),
-      h("div",{class:"hint"}, its.length+(its.length===1?" exercício":" exercícios")+(its.length?" · cerca de "+duracaoPlano(p)+" min":""))), daysEl(p.dias)),
+    h("div",{}, h("div",{class:destaque?"big":"",style:destaque?"":"font-weight:800"},p.nome||"Plano sem nome"), daysEl(p.dias),
+      h("div",{class:"hint"}, its.length+(its.length===1?" exercício":" exercícios")+(its.length?" · cerca de "+duracaoPlano(p)+" min":""))),
     its.length ? h("div",{class:"row",style:"gap:6px;overflow:hidden"}, its.slice(0,6).map(it=>figImg(get("exercicios",it.exercicio_id),"thumb"))) : null,
     h("div",{class:"actions"},
       h("button",{class:"btn sm",type:"button",onclick:()=>{ trocarAba("planos"); S.plano=p.id; render(); }},"Editar"),
@@ -236,7 +236,7 @@ function renderPlanos(){
   for(const p of ps){
     const its=itensDo(p.id);
     v.append(h("button",{type:"button",class:"card plan",style:"margin-top:10px",onclick:()=>{ S.plano=p.id; render(); window.scrollTo(0,0); }},
-      h("div",{class:"row sb"}, h("b",{class:"grow ellipsis",style:"font-size:16px"},p.nome||"Plano sem nome"), daysEl(p.dias)),
+      h("div",{}, h("b",{style:"display:block;font-size:16px;overflow-wrap:anywhere"},p.nome||"Plano sem nome"), daysEl(p.dias)),
       h("span",{class:"hint"}, its.length ? its.map(it=>{ const e=get("exercicios",it.exercicio_id); return e?e.nome:"?"; }).join(" · ") : "Sem exercícios")));
   }
 }
